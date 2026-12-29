@@ -28,9 +28,7 @@ async def async_setup(scope):
         watts: Power, minutes_per_day: Minutes, days: Days, cents_per_kwh: Rate
     ) -> Cost:
         """Estimate appliance consumption in kWh and cost in cents."""
-        return estimate(
-            watts=watts, minutes_per_day=minutes_per_day, days=days, cents_per_kwh=cents_per_kwh
-        )
+        return estimate(watts, minutes_per_day, days, cents_per_kwh)
 
     @scope.tool(title="Compare appliances", **hints)
     async def devkit_assist_compare(
@@ -41,7 +39,5 @@ async def async_setup(scope):
         cents_per_kwh: Rate,
     ) -> Savings:
         """Compare appliances at equal run times. Negative savings indicate an increase."""
-        diff = await devkit_assist_estimate(
-            watts - replacement_watts, minutes_per_day, days, cents_per_kwh
-        )
+        diff = estimate(watts - replacement_watts, minutes_per_day, days, cents_per_kwh)
         return {"saved_kwh": diff["kwh"], "saved_cents": diff["cost_cents"]}

@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from ._schema import Field, parameters, result_schema, validate
@@ -33,6 +34,36 @@ class ToolAPI:
             raise TypeError("The API prompt must be text")
         if type(self.requires_admin) is not bool or type(self.per_entry) is not bool:
             raise TypeError("requires_admin and per_entry must be booleans")
+
+    def api_id(self, domain: str, entry_id: str) -> str:
+        """Stable ID selected by Home Assistant and ha-mcp."""
+        return f"{domain}_{entry_id}" if self.per_entry else domain
+
+    def integration(
+        self, domain: str, logic: Path, *, development: bool = False
+    ) -> tuple[Callable, Callable, Callable]:
+        """Return the three Home Assistant entry points for a tool-only integration."""
+        from ._kit import DevKit
+
+        if type(development) is not bool:
+            raise TypeError("development must be a boolean")
+
+        async def async_setup(hass, config):
+            kit = DevKit(hass, domain, logic, llm_api=self)
+            if development:
+                kit.async_register_services()
+            hass.data[domain] = kit
+            return True
+
+        async def async_setup_entry(hass, entry):
+            await hass.data[domain].async_setup_entry(entry)
+            return True
+
+        async def async_unload_entry(hass, entry):
+            await hass.data[domain].async_unload_entry(entry)
+            return True
+
+        return async_setup, async_setup_entry, async_unload_entry
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +158,10 @@ class Toolbox:
     def _publish(self) -> list[dict[str, Any]]:
         self._sealed = True
         return self.mcp_tools()
+
+    def _retire(self) -> None:
+        self._sealed = True
+        self._bindings.clear()
 
     def _matches(self, spec: dict[str, Any]) -> bool:
         binding = self._bindings.get(spec["name"])

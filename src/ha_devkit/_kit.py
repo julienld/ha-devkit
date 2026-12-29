@@ -108,16 +108,40 @@ class DevKit:
 
     def status(self) -> dict[str, Any]:
         """Report live state without importing or reading files."""
+        capabilities = list(CAPABILITIES)
+        if self._llm_api is not None:
+            capabilities.append("llm_tools")
+            if self._registered:
+                capabilities.append("tool_catalog")
         return {
             "devkit_version": __version__,
             "api_version": API_VERSION,
             "protocol_version": PROTOCOL_VERSION,
-            "capabilities": list(CAPABILITIES),
+            "capabilities": capabilities,
             "revision": self.revision,
             "previous_revision": self._previous.digest if self._previous else None,
             "busy": self._busy or self._entry_lock.locked(),
             "restart_required": self._blocked,
             "entries": {key: s.entry.state.value for key, s in self._scopes.items()},
+        }
+
+    def tool_catalog(self, entry_id: str | None = None) -> dict[str, Any]:
+        """Get the complete MCP descriptors, including optional output schemas."""
+        self._ensure_safe()
+        if self._llm_api is None or self._switching or self._entry_lock.locked():
+            raise ReloadError("Tool catalog unavailable")
+        if entry_id is None:
+            if len(self._scopes) != 1:
+                raise ReloadError("Specify one active entry_id")
+            entry_id = next(iter(self._scopes))
+        scope = self._scopes.get(entry_id)
+        if scope is None or scope.closed or scope.entry.state.value != "loaded":
+            raise ReloadError("Entry unavailable")
+        return {
+            "api": self._llm_api.api_id(self.domain, entry_id),
+            "entry_id": entry_id,
+            "revision": scope.revision,
+            "tools": scope.tools.mcp_tools(),
         }
 
     def async_register_services(self) -> None:

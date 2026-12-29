@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 KWH_PLACES = 3
 
 
-def estimate(*, watts, minutes_per_day, days, cents_per_kwh):
+def estimate(watts, minutes_per_day, days, cents_per_kwh):
     kwh = Decimal(watts * minutes_per_day * days) / 60_000
     cents = kwh * Decimal(str(cents_per_kwh))
     return {

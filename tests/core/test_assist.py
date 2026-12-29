@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import probatio
 from homeassistant import bootstrap, runner
 from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.const import __version__
@@ -140,6 +141,70 @@ class AssistLab(unittest.TestCase):
         self.assertEqual(rollback["revision"], change["previous_revision"])
         self.assertEqual(len(registrations()), 1)
         self.assertEqual((await call(catalog, ESTIMATE, **INPUTS)).data, initial.data)
+        # A client with stale bounds or hints must reacquire the catalog.
+        logic = component / "logic" / "__init__.py"
+        initial_code = await h.async_add_executor_job(logic.read_text)
+        narrower = initial_code.replace("maximum=100_000", "maximum=500")
+        await h.async_add_executor_job(logic.write_text, narrower)
+        await action("reload_code")
+        stale = await call(catalog, ESTIMATE, **INPUTS)
+        self.assertTrue(stale.error)
+        self.assertIn("Refresh", stale.data["error"])
+        current = await llm.async_get_api(h, DOMAIN, context)
+        self.assertFalse((await call(current, ESTIMATE, **INPUTS)).error)
+        self.assertTrue((await call(current, ESTIMATE, **(INPUTS | {"watts": 501}))).error)
+        await action("rollback_code")
+
+        # A write tool cannot silently replace a read-only one on this public API.
+        unsafe = initial_code.replace("read_only=True", "read_only=False")
+        await h.async_add_executor_job(logic.write_text, unsafe)
+        with self.assertRaisesRegex(HomeAssistantError, "restored in memory"):
+            await action("reload_code")
+        self.assertEqual((await call(catalog, ESTIMATE, **INPUTS)).data, initial.data)
+        self.assertEqual(len(registrations()), 1)
+
+        # Check a schema actually sent to clients, including nested fields and defaults.
+        rich = """from typing import Annotated, Literal, TypedDict
+
+class Sample(TypedDict):
+    label: str
+    values: list[float]
+
+async def async_setup(scope):
+    @scope.tool(read_only=True, context=True, meta={"sample/version": 2})
+    async def summarize(ctx, samples: list[Sample], mode: Literal["sum", "mean"] = "sum",
+                        tag: str | None = None):
+        \"\"\"Summarize tagged samples.\"\"\"
+        return {"mode": mode, "language": ctx.language, "tag": tag}
+"""
+        await h.async_add_executor_job(logic.write_text, rich)
+        await action("reload_code")
+        advanced = await llm.async_get_api(h, DOMAIN, context)
+        full = await action("tool_catalog")
+        (spec,) = full["tools"]
+        shape = probatio.to_openapi(
+            advanced.tools[0].parameters,
+            openapi_version="3.1.0",
+            custom_serializer=advanced.custom_serializer,
+        )
+        self.assertEqual(shape, spec["inputSchema"])
+        self.assertEqual(spec["_meta"], {"sample/version": 2})
+        self.assertEqual(shape["required"], ["samples"])
+        self.assertNotIn("ctx", shape["properties"])
+        self.assertEqual(shape["properties"]["mode"]["default"], "sum")
+        self.assertEqual(shape["properties"]["mode"]["enum"], ["sum", "mean"])
+        self.assertIn("anyOf", shape["properties"]["tag"])
+        sample = {"label": "trial", "values": [2.5]}
+        answer = await call(advanced, "summarize", samples=[sample])
+        self.assertEqual(answer.data, {"mode": "sum", "language": "en", "tag": None})
+        bad = await call(advanced, "summarize", samples=[sample | {"values": [False]}])
+        self.assertTrue(bad.error)
+        self.assertTrue((await call(advanced, "summarize", samples=[], ctx="forged")).error)
+        await action("rollback_code")
+        self.assertEqual((await call(catalog, ESTIMATE, **INPUTS)).data, initial.data)
+        print(
+            "PASS stale schema refusal, safety, nested objects, choices, defaults and context"
+        )
         self.assertEqual(pid, os.getpid())
         self.assertTrue(await h.config_entries.async_unload(entry.entry_id))
         self.assertEqual(registrations(), [])

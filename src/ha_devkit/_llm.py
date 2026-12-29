@@ -96,7 +96,7 @@ def register(kit: DevKit, scope: Scope, options: ToolAPI) -> None:
     tools = [_Tool(kit, entry.entry_id, spec, options.requires_admin) for spec in specs]
     api = _API(
         hass=kit.hass,
-        id=f"{kit.domain}_{entry.entry_id}" if options.per_entry else kit.domain,
+        id=options.api_id(kit.domain, entry.entry_id),
         name=f"{options.name} ({entry.title})" if options.per_entry else options.name,
         requires_admin=options.requires_admin,
         prompt=options.prompt,

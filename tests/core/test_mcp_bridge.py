@@ -72,7 +72,7 @@ class BridgeLab(unittest.TestCase):
             kind = type(error).__name__
             raise AssertionError(f"MCP bridge failed during {self.stage} ({kind})") from None
         print(
-            "PASS ha-mcp 10.0.1: strict gate, tool discovery, schemas, calls, reload, rollback"
+            "PASS ha-mcp 10.0.1: strict gate, tool discovery, schemas, calls, full catalog, reload, rollback"
         )
 
     async def run_lab(self, root, component):
@@ -276,6 +276,14 @@ class BridgeLab(unittest.TestCase):
         self.assertEqual(invalid["error"]["code"], "SERVICE_CALL_FAILED")
         self.assertIn("Invalid arguments", invalid["error"]["message"])
         original = await self.action("code_status")
+        self.assertIn("tool_catalog", original["capabilities"])
+        full = await self.action("tool_catalog")
+        self.assertEqual(full["api"], DOMAIN)
+        self.assertEqual(full["revision"], original["revision"])
+        tools = {row["name"]: row for row in full["tools"]}
+        self.assertCountEqual(tools, TOOLS)
+        self.assertEqual(tools[ESTIMATE]["outputSchema"]["properties"]["kwh"]["type"], "number")
+        self.assertTrue(tools[COMPARE]["annotations"]["readOnlyHint"])
         path = component / "logic" / "energy.py"
         before = await hass.async_add_executor_job(path.read_text)
         await hass.async_add_executor_job(

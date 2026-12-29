@@ -107,6 +107,7 @@ class Scope:
         if self._closing is None:
             # Cancel before yielding, so a task queued just before close cannot start.
             self._closed = True
+            self.tools._retire()
             failures: list[BaseException] = []
             while self._unsubscribers:
                 try:

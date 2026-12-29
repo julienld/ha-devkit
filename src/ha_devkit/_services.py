@@ -21,6 +21,8 @@ _LOGGER = logging.getLogger(__name__)
 def register(kit: DevKit) -> None:
     """Register the actions once from the integration's async_setup."""
     actions = ("reload_code", "rollback_code", "code_status")
+    if kit._llm_api is not None:
+        actions += ("tool_catalog",)
     hass = kit.hass
     for action in actions:
         if hass.services.has_service(kit.domain, action):
@@ -33,6 +35,8 @@ def register(kit: DevKit) -> None:
         if call.service == "code_status":
             return kit.status()
         try:
+            if call.service == "tool_catalog":
+                return kit.tool_catalog(call.data.get("entry_id"))
             if call.service == "reload_code":
                 result = await kit.async_reload(
                     expected_revision=call.data.get("expected_revision")
@@ -52,7 +56,11 @@ def register(kit: DevKit) -> None:
         return None
 
     for action in actions:
-        fields = {vol.Optional("expected_revision"): str} if action == "reload_code" else {}
+        fields = {}
+        if action == "reload_code":
+            fields[vol.Optional("expected_revision")] = str
+        elif action == "tool_catalog":
+            fields[vol.Optional("entry_id")] = str
         async_register_admin_service(
             hass,
             kit.domain,
@@ -60,6 +68,8 @@ def register(kit: DevKit) -> None:
             handle,
             schema=vol.Schema(fields, extra=vol.PREVENT_EXTRA),
             supports_response=(
-                SupportsResponse.ONLY if action == "code_status" else SupportsResponse.OPTIONAL
+                SupportsResponse.ONLY
+                if action in ("code_status", "tool_catalog")
+                else SupportsResponse.OPTIONAL
             ),
         )

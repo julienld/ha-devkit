@@ -25,6 +25,16 @@
     "code_status": {
       "name": "Inspect calculator status",
       "description": "Show the running revision and entry state."
+    },
+    "tool_catalog": {
+      "name": "Inspect calculator tools",
+      "description": "Read the full tool contracts, including structured output schemas.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuration entry",
+          "description": "Optional ID of an active configuration entry."
+        }
+      }
     }
   }
 }
