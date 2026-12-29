@@ -3,7 +3,16 @@
 [![Test](https://github.com/julienld/ha-devkit/actions/workflows/test.yml/badge.svg)](https://github.com/julienld/ha-devkit/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Edit the Python in a Home Assistant custom integration, call `your_domain.reload_code`, and check the new behavior without restarting Core. The integration must opt in. It briefly unloads its active entries together, so their entities may become unavailable during the change.
+Build and test Home Assistant custom integrations. Ship a private copy of the runtime with each integration, then use the CLI to verify the code you intend to run. During development, edit Python and call `your_domain.reload_code` to update all active entries without restarting Core.
+
+[Download the wheel and examples](https://github.com/julienld/ha-devkit/releases/tag/v0.2.0) · [API guide](docs/guide.md) · [Versioning and upgrades](docs/versioning.md)
+
+| Example | What to try |
+| --- | --- |
+| [DevKit Demo](examples/custom_components/devkit_demo/) | Change a sensor and an authenticated HTTP handler. Fire an event and verify one callback per entry. |
+| [DevKit Energy Lab](examples/custom_components/devkit_assist/) | Run two local tools through the Home Assistant LLM API. Change the implementation while a client keeps its original tool catalog. |
+
+The release ZIPs include the runtime. Extract each under `custom_components/` in a test configuration. To experiment with reloads, set `DEVKIT_DEMO_DEV=1` before starting Core, then add the integration through Settings. Leave the flag unset to keep development actions disabled. A reload briefly unloads active entries together, so their entities can become unavailable.
 
 **Use a disposable development instance.** The logic runs inside Core with its full privileges. Only enable the actions for code and operators you trust. See [security and recovery](SECURITY.md).
 
@@ -17,18 +26,21 @@ docker compose -f tests/core/compose.yaml run --rm core
 docker compose -f tests/core/compose.yaml down
 ```
 
-The lab expects exactly one wheel in `dist/`. It uses an internal Docker network, no published ports, no home configuration and temporary storage. On Linux, if your checkout is private to your user, run `sh tests/core/run.sh` after the build to use your UID and remove the network on exit.
+Start with a clean `dist/` directory. The lab uses an internal network, no published ports, no home configuration and temporary storage. Each scenario boots a fresh Core. The tests check normal operation, admin actions, repeated code changes, concurrent integrations and the LLM API. No model or API key is required. Expected failure tests deliberately emit error logs.
 
-The lab boots Core twice. The first boot checks that developer access is off. During the second boot it creates two entries through the real config flow, edits Python, calls the admin actions over HTTP, checks the entities and an authenticated view, and deliberately breaks the integration. Errors attributed to the injected failures are expected. The test must finish with `OK`. CI runs this against Core 2026.11.3 and 2026.12.4.
+On Linux with a full Git checkout, use `sh tests/core/run.sh` after the build to include the actual historical release, run as your UID and clean up the Docker network. CI uses this path on Core 2026.11.3 and 2026.12.4 and tests the exact wheel and both ZIPs from the distribution job.
 
 ## Add it to an integration
 
-Install the wheel in the Python environment running **development Core**. Rebuild your development image if you use a container. The package has no runtime dependencies of its own. Home Assistant supplies the host APIs. You can build directly from the repository before a PyPI release.
+Install the CLI on your development machine. Run it against your integration's source directory, where `manifest.json` lives.
 
 ```sh
-uv build
-uv pip install dist/ha_devkit-0.2.0-py3-none-any.whl
+uv tool install "https://github.com/julienld/ha-devkit/releases/download/v0.2.0/ha_devkit-0.2.0-py3-none-any.whl"
+ha-devkit vendor custom_components/my_demo
+ha-devkit vendor custom_components/my_demo --check
 ```
+
+Include the generated `_vendor/` folder when shipping the integration. Import the runtime relatively in the adapter. Leave `ha-devkit` out of the integration's `requirements`. The private copy stays in use in production. It adds no PyPI requirements for Core and does not install a global package.
 
 Keep the integration's manifest, config flow, service registrations and platform adapters stable. Put code that changes in a regular Python package named `logic/`. This minimal example listens to an event. The [complete demo](examples/custom_components/devkit_demo/) adds a sensor platform, an HTTP view and a health check.
 
@@ -37,7 +49,7 @@ Keep the integration's manifest, config flow, service registrations and platform
 import os
 from pathlib import Path
 
-from ha_devkit import DevKit
+from ._vendor.ha_devkit import DevKit
 
 DOMAIN = "my_demo"
 
@@ -79,7 +91,7 @@ async def async_setup(scope):
 VALUE = "v1"
 ```
 
-Enable `MY_DEMO_DEV=1` in your lab before startup. Load at least one entry. Change `v1` to `v2`, call `my_demo.reload_code` as an administrator, then fire `my_demo_ping`. Expect exactly one `my_demo_pong` per active entry reporting `v2`. Ordinary config-entry reloads keep using the last accepted revision for the lifetime of this Core process.
+The example assumes an existing manifest and config flow. Enable `MY_DEMO_DEV=1` in your lab before startup. Load at least one entry. Change `v1` to `v2`, call `my_demo.reload_code` as an administrator, then fire `my_demo_ping`. Expect exactly one `my_demo_pong` per active entry reporting `v2`. Ordinary config-entry reloads keep using the last accepted revision for the lifetime of this Core process.
 
 ## Automate the loop
 
@@ -88,7 +100,7 @@ Enable `MY_DEMO_DEV=1` in your lab before startup. Load at least one entry. Chan
 3. Check `your_domain.code_status` and a real outcome such as a sensor reading or a single callback. Resolve timeouts by checking status before repeating any operation.
 4. If a working change behaves badly, call `your_domain.rollback_code`. This swaps the active and previous in-memory revisions. **Repair the files on disk before restarting Core.**
 
-See the [API and lifecycle guide](docs/guide.md) for request examples, failure behavior, resource ownership and limits. A human, a test runner or a trusted MCP client can use the same actions. No agent server or file-writing service is included.
+Use [the vendor action](docs/versioning.md#github-actions) to check the private copy in CI. See the [API and lifecycle guide](docs/guide.md) for request examples, failure behavior, resource ownership and limits. A human, a test runner or a trusted MCP client can use the same actions. No agent server or file-writing service is included.
 
 ## Compatibility and scope
 

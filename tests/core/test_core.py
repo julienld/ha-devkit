@@ -1,6 +1,7 @@
 """End-to-end checks in a disposable Core with the built wheel and loopback HTTP."""
 
 import asyncio
+import importlib.util
 import os
 import shutil
 import sys
@@ -32,6 +33,7 @@ config:
 
 class CoreLab(unittest.TestCase):
     def test_real_core(self):
+        self.assertIsNone(importlib.util.find_spec("ha_devkit"))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "configuration.yaml").write_text(CONFIG)
@@ -177,7 +179,7 @@ class CoreLab(unittest.TestCase):
         with self.assertRaisesRegex(ReloadError, "expected revision"):
             await self.kit.async_reload(expected_revision=original)
         await self.check("v1")
-        from ha_devkit._source import snapshot
+        from custom_components.devkit_demo._vendor.ha_devkit._source import snapshot
 
         staged = await self.hass.async_add_executor_job(snapshot, self.logic)
         activated = await self.operation(expected_revision=staged.digest)

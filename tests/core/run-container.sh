@@ -21,15 +21,17 @@ mkdir /tmp/compat_target
 cp /tmp/examples/devkit_demo/manifest.json /tmp/compat_target/
 PYTHONPATH=/tmp/compat python -m ha_devkit vendor /tmp/compat_target
 PYTHONPATH=/tmp/compat python -m ha_devkit vendor /tmp/compat_target --check
+# Only the collision tests get an unrelated global installation.
+unset PYTHONPATH
 DEVKIT_DEMO_DEV=0 python -m unittest discover -s /lab -p test_core.py -v
 python -m unittest discover -s /lab -p test_core.py -v
 if test -f /wheels/previous.zip; then
     python -m zipfile -e /wheels/previous.zip /tmp/previous
 fi
 for order in ab ba; do
-    DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
+    PYTHONPATH=/tmp/site DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
     if test -d /tmp/previous; then
-        DEVKIT_PREVIOUS=1 DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
+        DEVKIT_PREVIOUS=1 PYTHONPATH=/tmp/site DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
     fi
 done
 python -m unittest discover -s /lab -p test_assist.py -v

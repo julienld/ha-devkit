@@ -2,6 +2,8 @@
 
 ## The boundary
 
+Run `ha-devkit vendor <integration>` in your checkout and import `DevKit` with `from ._vendor.ha_devkit import DevKit` in the stable adapter. [Distribution and compatibility](versioning.md) explains why the runtime stays private.
+
 Core imports the adapter in `custom_components/<domain>/` normally. The adapter constructs one `DevKit` for that domain and owns the public HA registrations for the lifetime of the process. Every active config entry uses the same revision of `logic/` and has its own `Scope`. Ordinary entries may come and go independently.
 
 ```text
@@ -57,11 +59,11 @@ Only call `kit.async_register_services()` from the stable integration setup in a
 
 | Action | Inputs | Result |
 | --- | --- | --- |
-| `code_status` | None. Request a response. | Active and previous revision, busy flag, restart requirement and managed entry states. |
+| `code_status` | None. Request a response. | Package, API and protocol versions, capabilities, revisions, busy flag, restart requirement and managed entry states. |
 | `reload_code` | Optional `expected_revision` string. | Compile and check disk contents, then adopt them. An unchanged revision returns `changed: false`. |
 | `rollback_code` | None. | Activate the previous successful snapshot. A second rollback swaps back. |
 
-For a local checkout of the demo, compute the expected digest first.
+Read `code_status` first. A client that understands protocol 1 should check for the relevant capabilities and tolerate new response keys. See the [version contract](versioning.md#compatibility-contract). For a local checkout of the demo, compute the expected digest before changing the running code.
 
 ```sh
 ha-devkit check examples/custom_components/devkit_demo/logic
@@ -102,4 +104,4 @@ uv tool run ruff@0.17.8 format --check .
 uv tool run twine check --strict dist/*
 ```
 
-The [CI workflow](../.github/workflows/test.yml) tests both Python versions and both Core images. It has no package-publishing credentials.
+The [CI workflow](../.github/workflows/test.yml) runs on Python 3.13 and 3.14 and both Core images. It verifies the packaged ZIPs including their private runtimes and publishes only short-lived test artifacts. It has no package-publishing credentials.

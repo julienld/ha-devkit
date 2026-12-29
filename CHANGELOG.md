@@ -2,10 +2,11 @@
 
 ## 0.2.0 · 2026-12-29
 
-First public development version.
+- Renamed the project, package, CLI and entry point to HA DevKit, `ha-devkit`, `ha_devkit` and `DevKit`. See the [migration guide](docs/versioning.md#migration-from-010).
+- Added offline vendoring, inventory validation, explicit upgrades and a composite action. Each integration can ship a private runtime.
+- Added independent Python API and action protocol versions, capability discovery and coexistence tests.
+- Added two local energy tools using the Home Assistant LLM API. Both example ZIPs ship with the runtime.
 
-- Immutable Python snapshots with private import names and content-based revision IDs.
-- Coordinated reload of active config entries, health checks and one previous in-memory revision.
-- Per-entry event, task and cleanup management, plus stable HTTP and service dispatch.
-- Optional admin actions and a local compile-only CLI for developers and automation.
-- Sample sensor integration, unit tests and a disposable Docker test lab for Core 2026.11.3 and 2026.12.4.
+## 0.1.0 · 2026-12-29
+
+Initial development preview with isolated Python snapshots, per-entry resource management, coordinated reload, recovery and a disposable Docker lab.

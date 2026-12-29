@@ -1,6 +1,7 @@
 """Exercise the real Home Assistant LLM API without contacting a model."""
 
 import asyncio
+import importlib.util
 import os
 import shutil
 import tempfile
@@ -39,6 +40,7 @@ async def call(api, name, **inputs):
 
 class AssistLab(unittest.TestCase):
     def test_assist(self):
+        self.assertIsNone(importlib.util.find_spec("ha_devkit"))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "configuration.yaml").write_text(CONFIG)
@@ -99,6 +101,12 @@ class AssistLab(unittest.TestCase):
             self.assertFalse(tool.annotations.destructive)
             self.assertEqual(tool.integration, DOMAIN)
 
+        example = {"watts": 120, "minutes_per_day": 240, "days": 30, "cents_per_kwh": 15}
+        fan = await call(catalog, ESTIMATE, **example)
+        replacement = await call(catalog, COMPARE, **example, replacement_watts=60)
+        self.assertEqual(fan.data, {"kwh": 14.4, "cost_cents": 216})
+        self.assertEqual(replacement.data, {"saved_kwh": 7.2, "saved_cents": 108})
+        print("PASS 30-day demo", fan.data, replacement.data)
         initial = await call(catalog, ESTIMATE, **INPUTS)
         self.assertFalse(initial.error)
         self.assertEqual(initial.data, {"kwh": 0.125, "cost_cents": 2})
