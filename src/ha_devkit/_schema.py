@@ -39,6 +39,8 @@ class Field:
     _: KW_ONLY
     minimum: int | float | None = None
     maximum: int | float | None = None
+    exclusive_minimum: int | float | None = None
+    exclusive_maximum: int | float | None = None
     min_length: int | None = None
     max_length: int | None = None
     pattern: str | None = None
@@ -57,7 +59,12 @@ def _constrain(schema: Schema, field: Field) -> None:
     # An annotation on Optional[T] constrains T only.
     target = schema["anyOf"][0] if "anyOf" in schema else schema
     kind = target["type"]
-    for key, value in (("minimum", field.minimum), ("maximum", field.maximum)):
+    for key, value in (
+        ("minimum", field.minimum),
+        ("maximum", field.maximum),
+        ("exclusiveMinimum", field.exclusive_minimum),
+        ("exclusiveMaximum", field.exclusive_maximum),
+    ):
         if value is not None:
             if kind not in ("number", "integer") or not _number(value):
                 raise TypeError(f"{key} requires a numeric type and finite bound")
@@ -67,9 +74,22 @@ def _constrain(schema: Schema, field: Field) -> None:
             if kind != "string" or type(value) is not int or value < 0:
                 raise TypeError(f"{key} requires a string type and nonnegative integer bound")
             target[key] = value
-    for low, high in (("minimum", "maximum"), ("minLength", "maxLength")):
-        if low in target and high in target and target[low] > target[high]:
-            raise TypeError(f"{low} exceeds {high}")
+    if ("minimum" in target and "exclusiveMinimum" in target) or (
+        "maximum" in target and "exclusiveMaximum" in target
+    ):
+        raise TypeError("Choose one bound on each side")
+    lo = target.get("minimum", target.get("exclusiveMinimum"))
+    hi = target.get("maximum", target.get("exclusiveMaximum"))
+    if lo is not None and hi is not None:
+        if kind == "integer":
+            lo = math.floor(lo) + 1 if "exclusiveMinimum" in target else math.ceil(lo)
+            hi = math.ceil(hi) - 1 if "exclusiveMaximum" in target else math.floor(hi)
+        elif lo == hi and ("exclusiveMinimum" in target or "exclusiveMaximum" in target):
+            raise TypeError("Empty numeric interval")
+        if lo > hi:
+            raise TypeError("Empty numeric interval")
+    if target.get("minLength", 0) > target.get("maxLength", math.inf):
+        raise TypeError("minLength exceeds maxLength")
     if field.pattern is not None:
         if kind != "string" or not isinstance(field.pattern, str):
             raise TypeError("pattern requires a string type and string expression")
@@ -231,7 +251,11 @@ def _validate(schema: Schema, data: Any, path: str) -> None:
         if "pattern" in schema and not re.search(schema["pattern"], data):
             raise ValueError(f"{path}: string does not match pattern")
     elif (kind == "integer" and type(data) is int) or (kind == "number" and _number(data)):
-        if not schema.get("minimum", -math.inf) <= data <= schema.get("maximum", math.inf):
+        if (
+            data <= schema.get("exclusiveMinimum", -math.inf)
+            or data >= schema.get("exclusiveMaximum", math.inf)
+            or not schema.get("minimum", -math.inf) <= data <= schema.get("maximum", math.inf)
+        ):
             raise ValueError(f"{path}: outside permitted range")
     elif (kind == "boolean" and type(data) is bool) or (kind == "null" and data is None):
         return

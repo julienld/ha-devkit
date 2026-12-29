@@ -188,6 +188,20 @@ class ToolSchemaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(schema, {})
 
+    def test_exclusive_bounds_are_numeric_and_strict(self):
+        schema = one_field(Annotated[float, Field(exclusive_minimum=0, exclusive_maximum=1.5)])
+        field = schema["properties"]["value"]
+        self.assertIs(type(field["exclusiveMinimum"]), int)
+        self.assertEqual(field["exclusiveMaximum"], 1.5)
+        validate(schema, {"value": 0.2})
+        for value in (0, 1.5):
+            with self.assertRaises(ValueError):
+                validate(schema, {"value": value})
+        with self.assertRaises(TypeError):
+            one_field(Annotated[int, Field(exclusive_minimum=0, exclusive_maximum=1)])
+        with self.assertRaises(TypeError):
+            one_field(Annotated[int, Field(minimum=0, exclusive_minimum=1)])
+
     def test_invalid_defaults(self):
         for hint, value in (
             (float, math.inf),

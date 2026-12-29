@@ -47,6 +47,10 @@ class AssistLab(unittest.TestCase):
             (root / "configuration.yaml").write_text(CONFIG)
             component = root / "custom_components" / DOMAIN
             shutil.copytree(Path("/tmp/examples") / DOMAIN, component)
+            if os.environ.get("DEVKIT_TEST_ADMIN") == "1":
+                adapter = component / "__init__.py"
+                source = adapter.read_text().replace("requires_admin=False", "per_entry=True")
+                adapter.write_text(source)
             with asyncio.Runner(loop_factory=runner.create_event_loop) as loop:
                 loop.run(asyncio.wait_for(self.run_lab(root, component), timeout=120))
 
@@ -93,6 +97,27 @@ class AssistLab(unittest.TestCase):
                 context=Context(user_id=owner.id),
             )
 
+        if os.environ.get("DEVKIT_TEST_ADMIN") == "1":
+            from dataclasses import replace
+
+            from homeassistant.exceptions import Unauthorized
+
+            api_id = f"{DOMAIN}_{entry.entry_id}"
+            with self.assertRaises(Unauthorized):
+                await llm.async_get_api(h, api_id, context)
+            user = await h.auth.async_create_user("Basic user")
+            regular = replace(context, context=Context(user_id=user.id))
+            with self.assertRaises(Unauthorized):
+                await llm.async_get_api(h, api_id, regular)
+            admin = replace(context, context=Context(user_id=owner.id))
+            private = await llm.async_get_api(h, api_id, admin)
+            self.assertFalse((await call(private, ESTIMATE, **INPUTS)).error)
+            private.llm_context = regular
+            self.assertTrue((await call(private, ESTIMATE, **INPUTS)).error)
+            self.assertTrue(await h.config_entries.async_unload(entry.entry_id))
+            print("PASS per-entry IDs, admin checks at discovery and dispatch")
+            return
+
         self.assertEqual(len(registrations()), 1)
         catalog = await llm.async_get_api(h, DOMAIN, context)
         self.assertCountEqual([tool.name for tool in catalog.tools], [ESTIMATE, COMPARE])
@@ -116,10 +141,24 @@ class AssistLab(unittest.TestCase):
         increase = await call(catalog, COMPARE, **INPUTS, replacement_watts=500)
         self.assertEqual(increase.data, {"saved_kwh": -0.125, "saved_cents": -2})
 
-        for invalid in ({"minutes_per_day": 1441}, {"watts": -1}, {"days": True}, {"code": 1}):
+        for invalid in (
+            {"minutes_per_day": 1441},
+            {"watts": -1},
+            {"days": True},
+            {"days": 0},
+            {"code": 1},
+        ):
             self.assertTrue((await call(catalog, ESTIMATE, **(INPUTS | invalid))).error)
         with self.assertRaises(HomeAssistantError):
             await call(catalog, "reload_code")
+
+        if os.getenv("DEVKIT_DEMO_DEV") != "1":
+            for service in ("code_status", "tool_catalog", "reload_code", "rollback_code"):
+                self.assertFalse(h.services.has_service(DOMAIN, service))
+            self.assertTrue(await h.config_entries.async_unload(entry.entry_id))
+            self.assertEqual(registrations(), [])
+            print("PASS calculators without developer services")
+            return
 
         path = component / "logic" / "energy.py"
         before = await h.async_add_executor_job(path.read_text)

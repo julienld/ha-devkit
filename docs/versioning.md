@@ -6,7 +6,7 @@ HA DevKit uses three independent version numbers. This example is an excerpt fro
 
 ```json
 {
-  "devkit_version": "0.2.0",
+  "devkit_version": "0.3.0",
   "api_version": 1,
   "protocol_version": 1,
   "capabilities": ["reload", "rollback", "health_check", "expected_revision"]
@@ -16,6 +16,8 @@ HA DevKit uses three independent version numbers. This example is an excerpt fro
 - **Distribution** identifies the exact code inside this integration. Development releases use 0.x. A patch fixes bugs. Until 1.0, a minor release may introduce a documented migration. Starting at 1.0, incompatible public changes also require a new major package version.
 - **Python API** covers the public exports in `ha_devkit.__all__`, entry hooks, resource ownership and lifecycle behavior described in the [guide](guide.md). Private modules are implementation details. Incompatible changes to the public Python contract increment `API_VERSION`.
 - **Action protocol** covers action names, inputs, response fields and error semantics. Within one protocol version, new capabilities and fields are additive. Clients should check the protocol and needed capabilities, ignore unknown fields, and pause writes on an unsupported protocol. A missing protocol field identifies an older, unversioned interface. A new incompatible wire contract increments `PROTOCOL_VERSION`.
+
+The optional `llm_tools` capability identifies integrations using the tool adapter. With development services enabled, `tool_catalog` lets a client fetch the original MCP descriptors. Both are additive within protocol 1. See [tool compatibility](create-your-own-tools.md#what-travels-across-the-bridge).
 
 The health check capability means the runtime supports `async_check`. Each integration chooses the checks that demonstrate its own behavior. The runtime version and the logic revision are separate. A digest only covers Python sources under `logic/`.
 
@@ -55,7 +57,7 @@ Keep one writer per checkout and run upgrades outside the live config directory.
 With a checked-out working tree and uv available on a Linux runner, use the [composite action](../action.yml). Pin a reviewed tag or commit. The default mode is `check`.
 
 ```yaml
-- uses: julienld/ha-devkit@v0.2.0
+- uses: julienld/ha-devkit@v0.3.0
   with:
     integration: custom_components/my_demo
 ```

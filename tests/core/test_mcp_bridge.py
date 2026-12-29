@@ -241,6 +241,9 @@ class BridgeLab(unittest.TestCase):
             self.assertEqual(
                 row["schema"]["properties"]["watts"]["description"], "Power in watts"
             )
+            bound = row["schema"]["properties"]["days"]["exclusiveMinimum"]
+            self.assertIs(type(bound), int)
+            self.assertEqual(bound, 0)
             self.assertFalse(row["schema"]["additionalProperties"])
             self.assertNotIn("outputSchema", row)
 

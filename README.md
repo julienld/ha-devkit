@@ -5,7 +5,21 @@
 
 Build and test Home Assistant custom integrations. Ship a private copy of the runtime with each integration, then use the CLI to verify the code you intend to run. During development, edit Python and call `your_domain.reload_code` to update all active entries without restarting Core.
 
-[Download the wheel and examples](https://github.com/julienld/ha-devkit/releases/tag/v0.2.0) · [API guide](docs/guide.md) · [Versioning and upgrades](docs/versioning.md)
+[Download the wheel and examples](https://github.com/julienld/ha-devkit/releases/tag/v0.3.0) · [API guide](docs/guide.md) · [Versioning and upgrades](docs/versioning.md)
+
+## Create your own tools
+
+With a [tool integration](docs/create-your-own-tools.md), write one typed async function in `logic/__init__.py`. DevKit provides the schema, argument checks, registration and dispatch.
+
+```python
+async def async_setup(scope):
+    @scope.tool(read_only=True, idempotent=True, open_world=False)
+    async def energy_kwh(watts: int, hours: float = 1) -> dict:
+        """Compute energy consumption in kWh."""
+        return {"kwh": watts * hours / 1000}
+```
+
+Home Assistant conversation agents use the registered LLM API. External ha-mcp clients discover and call these tools through `ha_manage_pipeline`. The same declarations can also supply MCP descriptors and structured results to another host. [Walkthrough and compatibility table](docs/create-your-own-tools.md).
 
 | Example | What to try |
 | --- | --- |
@@ -28,14 +42,14 @@ docker compose -f tests/core/compose.yaml down
 
 Start with a clean `dist/` directory. The lab uses an internal network, no published ports, no home configuration and temporary storage. Each scenario boots a fresh Core. The tests check normal operation, admin actions, repeated code changes, concurrent integrations and the LLM API. No model or API key is required. Expected failure tests deliberately emit error logs.
 
-On Linux with a full Git checkout, use `sh tests/core/run.sh` after the build to include the actual historical release, run as your UID and clean up the Docker network. CI uses this path on Core 2026.11.3 and 2026.12.4 and tests the exact wheel and both ZIPs from the distribution job.
+On Linux with a full Git checkout, use `sh tests/core/run.sh` after the build to include the actual historical release, run as your UID and clean up the Docker network. CI runs on Core 2026.11.3 and 2026.12.4 using the exact wheel and ZIPs from the distribution job. The 2026.12.4 job also runs the published ha-mcp 10.0.1 package in a disposable Core. See the [consumer test](tests/core/test_mcp_bridge.py).
 
 ## Add it to an integration
 
 Install the CLI on your development machine. Run it against your integration's source directory, where `manifest.json` lives.
 
 ```sh
-uv tool install "https://github.com/julienld/ha-devkit/releases/download/v0.2.0/ha_devkit-0.2.0-py3-none-any.whl"
+uv tool install "https://github.com/julienld/ha-devkit/releases/download/v0.3.0/ha_devkit-0.3.0-py3-none-any.whl"
 ha-devkit vendor custom_components/my_demo
 ha-devkit vendor custom_components/my_demo --check
 ```

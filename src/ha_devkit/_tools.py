@@ -87,6 +87,7 @@ class Toolbox:
     """Transport-neutral catalog of async callables. Also available as scope.tools."""
 
     field = Field
+    error = ToolError
 
     def __init__(self) -> None:
         self._bindings: dict[str, _Binding] = {}

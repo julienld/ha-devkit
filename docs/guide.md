@@ -53,6 +53,10 @@ Use `scope.hass`, `scope.entry`, `scope.revision` and `scope.data`. The data dic
 
 A stable handler must enforce its own authorization, validate arguments, and select a fixed handler name. Avoid storing bound methods or classes from a revision in a registry. During the switch, new dispatches raise `ReloadError`. Existing dispatches get a chance to finish. The example returns HTTP 503 for an unavailable entry. Never request a reload from inside a handler it must drain.
 
+## Declare tools
+
+[Create your own tools](create-your-own-tools.md) with `@scope.tool(...)`. Pass `llm_api=ToolAPI("My tools")` to DevKit or use `ToolAPI.integration` for an integration dedicated to tools. Define them during setup. DevKit publishes the catalog after the health check and removes it during teardown. This API is independent of the development actions.
+
 ## Actions for developers and agents
 
 Only call `kit.async_register_services()` from the stable integration setup in an explicitly enabled development environment. See the [service descriptions](../examples/custom_components/devkit_demo/services.yaml). Use an authenticated administrator. Calls without a user context are refused. The integration supplies the source directory. No action accepts a path, URL or source code.
@@ -61,6 +65,7 @@ Only call `kit.async_register_services()` from the stable integration setup in a
 | --- | --- | --- |
 | `code_status` | None. Request a response. | Package, API and protocol versions, capabilities, revisions, busy flag, restart requirement and managed entry states. |
 | `reload_code` | Optional `expected_revision` string. | Compile and check disk contents, then adopt them. An unchanged revision returns `changed: false`. |
+| `tool_catalog` | Optional `entry_id`, required with multiple active entries. Request a response. | Full MCP tool descriptors for an integration with tools and developer services enabled. |
 | `rollback_code` | None. | Activate the previous successful snapshot. A second rollback swaps back. |
 
 Read `code_status` first. A client that understands protocol 1 should check for the relevant capabilities and tolerate new response keys. See the [version contract](versioning.md#compatibility-contract). For a local checkout of the demo, compute the expected digest before changing the running code.
@@ -98,7 +103,7 @@ Use a clean checkout and a fresh `dist/` directory. The unit suite has no third-
 
 ```sh
 uv build
-uv run --no-project --python 3.14 --with dist/ha_devkit-0.2.0-py3-none-any.whl -- python -m unittest discover -s tests -v
+uv run --no-project --python 3.14 --with dist/ha_devkit-0.3.0-py3-none-any.whl -- python -m unittest discover -s tests -v
 uv tool run ruff@0.17.8 check .
 uv tool run ruff@0.17.8 format --check .
 uv tool run twine check --strict dist/*

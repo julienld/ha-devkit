@@ -19,7 +19,7 @@ async def async_setup(scope):
     field = scope.tools.field
     Power = Annotated[int, field("Power in watts", minimum=0, maximum=100_000)]
     Minutes = Annotated[int, field("Daily run time", minimum=0, maximum=1440)]
-    Days = Annotated[int, field(minimum=1, maximum=366)]
+    Days = Annotated[int, field(exclusive_minimum=0, maximum=366)]
     Rate = Annotated[float, field("Flat rate in cents per kWh", minimum=0, maximum=10_000)]
     hints = dict(read_only=True, idempotent=True, open_world=False)
 

@@ -34,6 +34,8 @@ for order in ab ba; do
         DEVKIT_PREVIOUS=1 PYTHONPATH=/tmp/site DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
     fi
 done
+DEVKIT_DEMO_DEV=0 python -m unittest discover -s /lab -p test_assist.py -v
+DEVKIT_TEST_ADMIN=1 python -m unittest discover -s /lab -p test_assist.py -v
 python -m unittest discover -s /lab -p test_assist.py -v
 if test -f /wheels/ha_mcp_tools.zip; then
     echo '7709285a28d7bd25ca8e1cc55403fc60b855c18dae003d23eec9da8013a83646  /wheels/ha_mcp_tools.zip' | sha256sum -c -
