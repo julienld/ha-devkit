@@ -1,0 +1,21 @@
+reload_code:
+  name: Reload code
+  description: Activate the current Python logic for all active demo entries.
+  fields:
+    expected_revision:
+      name: Expected revision
+      description: Optional digest returned by ha-reloadkit check.
+      selector:
+        text:
+  response:
+    optional: true
+rollback_code:
+  name: Roll back code
+  description: Run the previous working revision from memory. Files stay unchanged.
+  response:
+    optional: true
+code_status:
+  name: Inspect code status
+  description: Show the current revision and active entries without accessing files.
+  response:
+    optional: false
