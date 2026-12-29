@@ -11,7 +11,7 @@ from types import ModuleType
 from unittest.mock import patch
 from uuid import UUID
 
-from ha_reloadkit._source import Generation, Snapshot, snapshot
+from ha_devkit._source import Generation, Snapshot, snapshot
 
 
 class SourceTests(unittest.TestCase):
@@ -117,7 +117,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn(str(error.exception) + ".util", sys.modules)
 
     def test_namespace_collision_preserves_other_imports(self) -> None:
-        with patch("ha_reloadkit._source.uuid4", return_value=UUID(int=1)):
+        with patch("ha_devkit._source.uuid4", return_value=UUID(int=1)):
             first = self.load(snapshot(self.root))
             with self.assertRaises(ImportError):
                 snapshot(self.root).load()

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from ._scope import Scope
 from ._source import Generation, Snapshot, snapshot
+from ._version import API_VERSION, CAPABILITIES, PROTOCOL_VERSION, __version__
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -47,7 +48,7 @@ def _discard_import(future: asyncio.Future[Generation]) -> None:
         future.result().close()
 
 
-class ReloadKit:
+class DevKit:
     """One per integration domain, held by the stable code in hass.data.
 
     The reloadable package exports async_setup(scope), optionally
@@ -104,6 +105,10 @@ class ReloadKit:
     def status(self) -> dict[str, Any]:
         """Report live state without importing or reading files."""
         return {
+            "devkit_version": __version__,
+            "api_version": API_VERSION,
+            "protocol_version": PROTOCOL_VERSION,
+            "capabilities": list(CAPABILITIES),
             "revision": self.revision,
             "previous_revision": self._previous.digest if self._previous else None,
             "busy": self._busy or self._entry_lock.locked(),

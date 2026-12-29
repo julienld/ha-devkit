@@ -14,9 +14,7 @@ from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.const import __version__
 from homeassistant.exceptions import Unauthorized
 
-from ha_reloadkit import ReloadError
-
-DOMAIN = "reloadkit_demo"
+DOMAIN = "devkit_demo"
 URL = "http://127.0.0.1:8123/api"
 CONFIG = """homeassistant:
   name: Lab
@@ -38,7 +36,7 @@ class CoreLab(unittest.TestCase):
             root = Path(tmp)
             (root / "configuration.yaml").write_text(CONFIG)
             package = root / "custom_components" / DOMAIN
-            shutil.copytree(Path("/examples") / DOMAIN, package)
+            shutil.copytree(Path("/tmp/examples") / DOMAIN, package)
             self.logic = package / "logic"
             with asyncio.Runner(loop_factory=runner.create_event_loop) as loop:
                 loop.run(asyncio.wait_for(self.run_lab(root), timeout=120))
@@ -64,10 +62,10 @@ class CoreLab(unittest.TestCase):
                 self.entries.append(result["result"])
             await h.async_block_till_done()
             self.kit = h.data[DOMAIN]
-            if os.environ.get("RELOADKIT_DEMO_DEV") != "1":
+            if os.environ.get("DEVKIT_DEMO_DEV") != "1":
                 for action in ("reload_code", "rollback_code", "code_status"):
                     self.assertFalse(h.services.has_service(DOMAIN, action))
-                self.assertEqual(h.states.get("sensor.reloadkit_a").state, "v1")
+                self.assertEqual(h.states.get("sensor.devkit_a").state, "v1")
                 async with await self.client(owner) as client:
                     async with client.get(self.view(self.entries[0])) as resp:
                         self.assertEqual(resp.status, 404)
@@ -126,22 +124,22 @@ class CoreLab(unittest.TestCase):
             sorted(
                 s.entity_id
                 for s in h.states.async_all("sensor")
-                if s.entity_id.startswith("sensor.reloadkit_")
+                if s.entity_id.startswith("sensor.devkit_")
             ),
-            ["sensor.reloadkit_a", "sensor.reloadkit_b"],
+            ["sensor.devkit_a", "sensor.devkit_b"],
         )
         expected = {}
         for entry in self.entries:
             self.assertEqual(entry.state.value, "loaded")
-            entity_id = f"sensor.reloadkit_{entry.title.lower()}"
+            entity_id = f"sensor.devkit_{entry.title.lower()}"
             state = h.states.get(entity_id)
             self.assertEqual(state.state, value)
             self.assertEqual(state.attributes["revision"], self.kit.revision)
             expected[entity_id] = state.attributes["pings"] + 1
 
-        h.bus.async_fire("reloadkit_demo_ping")
+        h.bus.async_fire("devkit_demo_ping")
         await h.async_block_till_done()
-        self.assertEqual(h.bus.async_listeners()["reloadkit_demo_ping"], len(self.entries))
+        self.assertEqual(h.bus.async_listeners()["devkit_demo_ping"], len(self.entries))
         for entry in self.entries:
             async with self.http.get(self.view(entry)) as resp:
                 self.assertEqual(resp.status, 200)
@@ -151,16 +149,22 @@ class CoreLab(unittest.TestCase):
                 self.assertEqual(result["pings"], expected[result["entity_id"]])
         self.assertEqual(
             sum(
-                name.startswith("_ha_reloadkit_") and "." not in name
+                name.startswith("_ha_devkit_") and "." not in name
                 for name in tuple(sys.modules)
             ),
             1,
         )
 
     async def exercise(self):
+        from custom_components.devkit_demo._vendor.ha_devkit import ReloadError
+
         await self.check("v1")
         original = self.kit.revision
-        self.assertEqual((await self.operation("code_status"))["revision"], original)
+        status = await self.operation("code_status")
+        self.assertEqual(status["revision"], original)
+        self.assertEqual(status["api_version"], 1)
+        self.assertEqual(status["protocol_version"], 1)
+        self.assertIn("expected_revision", status["capabilities"])
         with self.assertRaises(Unauthorized):
             await self.hass.services.async_call(DOMAIN, "reload_code", blocking=True)
         same = await self.operation()
@@ -173,7 +177,7 @@ class CoreLab(unittest.TestCase):
         with self.assertRaisesRegex(ReloadError, "expected revision"):
             await self.kit.async_reload(expected_revision=original)
         await self.check("v1")
-        from ha_reloadkit._source import snapshot
+        from ha_devkit._source import snapshot
 
         staged = await self.hass.async_add_executor_job(snapshot, self.logic)
         activated = await self.operation(expected_revision=staged.digest)
@@ -222,8 +226,8 @@ class CoreLab(unittest.TestCase):
         await self.edit(
             "__init__.py",
             init.replace(
-                'scope.listen("reloadkit_demo_ping", on_ping)',
-                'scope.listen("reloadkit_demo_ping", on_ping)\n'
+                'scope.listen("devkit_demo_ping", on_ping)',
+                'scope.listen("devkit_demo_ping", on_ping)\n'
                 "    import asyncio\n"
                 '    scope.spawn(asyncio.Event().wait(), name="demo:" + scope.entry.title)',
             ),
@@ -245,13 +249,13 @@ class CoreLab(unittest.TestCase):
         self.assertTrue(await manager.async_unload(b.entry_id))
         await self.edit("reading.py", "VALUE = (")
         self.assertTrue(await manager.async_reload(a.entry_id))
-        self.assertEqual(self.hass.states.get("sensor.reloadkit_a").state, "v22")
+        self.assertEqual(self.hass.states.get("sensor.devkit_a").state, "v22")
         await self.operation("rollback_code")
-        self.assertEqual(self.hass.states.get("sensor.reloadkit_a").state, "v21")
+        self.assertEqual(self.hass.states.get("sensor.devkit_a").state, "v21")
         self.assertEqual(b.state.value, "not_loaded")
         self.assertTrue(await manager.async_unload(a.entry_id))
         print("PASS single-entry config reload stayed pinned and inactive B stayed down")
         self.assertIsNone(self.kit.revision)
         self.assertFalse(any(t.get_name().startswith("demo:") for t in asyncio.all_tasks()))
-        self.assertFalse(self.hass.bus.async_listeners().get("reloadkit_demo_ping"))
-        self.assertFalse(any(k.startswith("_ha_reloadkit_") for k in tuple(sys.modules)))
+        self.assertFalse(self.hass.bus.async_listeners().get("devkit_demo_ping"))
+        self.assertFalse(any(k.startswith("_ha_devkit_") for k in tuple(sys.modules)))

@@ -5,7 +5,7 @@ import inspect
 import unittest
 from types import SimpleNamespace
 
-from ha_reloadkit._scope import Scope, ScopeError
+from ha_devkit._scope import Scope, ScopeError
 
 
 class Bus:

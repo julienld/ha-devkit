@@ -10,4 +10,4 @@ Treat access to Python files under the logic folder as access to execute arbitra
 
 If the service reports incomplete recovery, stop sending actions. Inspect Core's logs, restore a reviewed copy of the files externally, and restart the disposable instance. If the code is suspect, discard the instance and rotate affected credentials. A rollback changes memory only. It cannot reverse persistent writes, remote API calls or commands sent to a device.
 
-Report sensitive problems through [GitHub private vulnerability reporting](https://github.com/julienld/ha-reloadkit/security/advisories/new). Remove credentials, log tokens and private paths from reproductions.
+Report sensitive problems through [GitHub private vulnerability reporting](https://github.com/julienld/ha-devkit/security/advisories/new). Remove credentials, log tokens and private paths from reproductions.

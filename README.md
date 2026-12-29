@@ -1,6 +1,6 @@
-# HA ReloadKit
+# HA DevKit
 
-[![Test](https://github.com/julienld/ha-reloadkit/actions/workflows/test.yml/badge.svg)](https://github.com/julienld/ha-reloadkit/actions/workflows/test.yml)
+[![Test](https://github.com/julienld/ha-devkit/actions/workflows/test.yml/badge.svg)](https://github.com/julienld/ha-devkit/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Edit the Python in a Home Assistant custom integration, call `your_domain.reload_code`, and check the new behavior without restarting Core. The integration must opt in. It briefly unloads its active entries together, so their entities may become unavailable during the change.
@@ -27,23 +27,23 @@ Install the wheel in the Python environment running **development Core**. Rebuil
 
 ```sh
 uv build
-uv pip install dist/ha_reloadkit-0.1.0-py3-none-any.whl
+uv pip install dist/ha_devkit-0.2.0-py3-none-any.whl
 ```
 
-Keep the integration's manifest, config flow, service registrations and platform adapters stable. Put code that changes in a regular Python package named `logic/`. This minimal example listens to an event. The [complete demo](examples/custom_components/reloadkit_demo/) adds a sensor platform, an HTTP view and a health check.
+Keep the integration's manifest, config flow, service registrations and platform adapters stable. Put code that changes in a regular Python package named `logic/`. This minimal example listens to an event. The [complete demo](examples/custom_components/devkit_demo/) adds a sensor platform, an HTTP view and a health check.
 
 ```python
 # custom_components/my_demo/__init__.py
 import os
 from pathlib import Path
 
-from ha_reloadkit import ReloadKit
+from ha_devkit import DevKit
 
 DOMAIN = "my_demo"
 
 
 async def async_setup(hass, config):
-    kit = ReloadKit(hass, DOMAIN, Path(__file__).parent / "logic")
+    kit = DevKit(hass, DOMAIN, Path(__file__).parent / "logic")
     hass.data[DOMAIN] = kit
     if os.environ.get("MY_DEMO_DEV") == "1":
         kit.async_register_services()
@@ -83,7 +83,7 @@ Enable `MY_DEMO_DEV=1` in your lab before startup. Load at least one entry. Chan
 
 ## Automate the loop
 
-1. Finish writing a complete revision. Run `ha-reloadkit check path/to/logic` with the same Python version as Core. This compiles every Python file without executing the package and prints JSON with its digest.
+1. Finish writing a complete revision. Run `ha-devkit check path/to/logic` with the same Python version as Core. This compiles every Python file without executing the package and prints JSON with its digest.
 2. Call `your_domain.reload_code` with the optional `expected_revision` digest. A mismatch rejects the change before importing any candidate code. Request a service response to get the active revision and entry IDs.
 3. Check `your_domain.code_status` and a real outcome such as a sensor reading or a single callback. Resolve timeouts by checking status before repeating any operation.
 4. If a working change behaves badly, call `your_domain.rollback_code`. This swaps the active and previous in-memory revisions. **Repair the files on disk before restarting Core.**
@@ -94,6 +94,6 @@ See the [API and lifecycle guide](docs/guide.md) for request examples, failure b
 
 This is a development framework for cooperating config-entry integrations. The package requires Python 3.13 or newer. Only the listed Docker images are covered by the Core tests. Use a full restart for dependencies, the adapter, config flows, service schemas, static routes and changes to the framework itself.
 
-The design was inspired by [David Coulson's ha-hot-reload](https://github.com/davidcoulson/ha-hot-reload). ReloadKit isolates only the opted-in logic package under its own import names. It leaves Core's module caches and other integrations alone.
+The design was inspired by [David Coulson's ha-hot-reload](https://github.com/davidcoulson/ha-hot-reload). DevKit isolates only the opted-in logic package under its own import names. It leaves Core's module caches and other integrations alone.
 
 [Changes](CHANGELOG.md) · [MIT license](LICENSE)

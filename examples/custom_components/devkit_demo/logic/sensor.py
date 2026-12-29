@@ -11,7 +11,7 @@ class ProbeSensor(SensorEntity):
     def __init__(self, scope):
         self._scope = scope
         self._attr_unique_id = f"{scope.entry.entry_id}_probe"
-        self._attr_name = f"ReloadKit {scope.entry.title}"
+        self._attr_name = f"DevKit {scope.entry.title}"
         self._attr_native_value = VALUE
 
     @property

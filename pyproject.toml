@@ -3,9 +3,9 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ha-reloadkit"
-version = "0.1.0"
-description = "Opt-in hot reload for Home Assistant custom integrations"
+name = "ha-devkit"
+dynamic = ["version"]
+description = "Development tools, vendoring and opt-in hot reload for Home Assistant custom integrations"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
@@ -24,14 +24,20 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
-ha-reloadkit = "ha_reloadkit.__main__:main"
+ha-devkit = "ha_devkit.__main__:main"
 
 [project.urls]
-Source = "https://github.com/julienld/ha-reloadkit"
-Issues = "https://github.com/julienld/ha-reloadkit/issues"
+Source = "https://github.com/julienld/ha-devkit"
+Issues = "https://github.com/julienld/ha-devkit/issues"
+
+[tool.hatch.version]
+path = "src/ha_devkit/_version.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ha_reloadkit"]
+packages = ["src/ha_devkit"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"LICENSE" = "ha_devkit/LICENSE"
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/tests", "/examples", "/docs", "/README.md", "/LICENSE", "/SECURITY.md", "/CHANGELOG.md"]

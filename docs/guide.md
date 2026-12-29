@@ -2,14 +2,14 @@
 
 ## The boundary
 
-Core imports the adapter in `custom_components/<domain>/` normally. The adapter constructs one `ReloadKit` for that domain and owns the public HA registrations for the lifetime of the process. Every active config entry uses the same revision of `logic/` and has its own `Scope`. Ordinary entries may come and go independently.
+Core imports the adapter in `custom_components/<domain>/` normally. The adapter constructs one `DevKit` for that domain and owns the public HA registrations for the lifetime of the process. Every active config entry uses the same revision of `logic/` and has its own `Scope`. Ordinary entries may come and go independently.
 
 ```text
 Home Assistant
   └─ adapter (stable)
        ├─ config flow and platform forwarding
        ├─ registered actions and HTTP routes
-       └─ ReloadKit
+       └─ DevKit
             └─ logic package (one active revision)
                  ├─ Scope for entry A
                  └─ Scope for entry B
@@ -19,7 +19,7 @@ Keep top-level imports and class definitions free of side effects. Use relative 
 
 ## Hooks
 
-Construct `ReloadKit(hass, domain, root, platforms=(), timeout=10.0)` with an absolute `Path` pointing at the logic directory. Give it the complete list of stable entity platforms, for example `[Platform.SENSOR]`. The [demo](../examples/custom_components/reloadkit_demo/) shows all three hooks.
+Construct `DevKit(hass, domain, root, platforms=(), timeout=10.0)` with an absolute `Path` pointing at the logic directory. Give it the complete list of stable entity platforms, for example `[Platform.SENSOR]`. The [demo](../examples/custom_components/devkit_demo/) shows all three hooks.
 
 | Coroutine in logic/__init__.py | Contract |
 | --- | --- |
@@ -53,7 +53,7 @@ A stable handler must enforce its own authorization, validate arguments, and sel
 
 ## Actions for developers and agents
 
-Only call `kit.async_register_services()` from the stable integration setup in an explicitly enabled development environment. See the [service descriptions](../examples/custom_components/reloadkit_demo/services.yaml). Use an authenticated administrator. Calls without a user context are refused. The integration supplies the source directory. No action accepts a path, URL or source code.
+Only call `kit.async_register_services()` from the stable integration setup in an explicitly enabled development environment. See the [service descriptions](../examples/custom_components/devkit_demo/services.yaml). Use an authenticated administrator. Calls without a user context are refused. The integration supplies the source directory. No action accepts a path, URL or source code.
 
 | Action | Inputs | Result |
 | --- | --- | --- |
@@ -64,19 +64,19 @@ Only call `kit.async_register_services()` from the stable integration setup in a
 For a local checkout of the demo, compute the expected digest first.
 
 ```sh
-ha-reloadkit check examples/custom_components/reloadkit_demo/logic
+ha-devkit check examples/custom_components/devkit_demo/logic
 ```
 
 The [Home Assistant REST API](https://developers.home-assistant.io/docs/api/rest/) accepts an authenticated POST to the following path. Replace the placeholder with the digest from the CLI. The response appears under `service_response`.
 
 ```http
-POST /api/services/reloadkit_demo/reload_code?return_response
+POST /api/services/devkit_demo/reload_code?return_response
 Content-Type: application/json
 
 {"expected_revision": "<revision>"}
 ```
 
-Follow with `POST /api/services/reloadkit_demo/code_status?return_response` and an empty JSON object. Check the returned revision, entry states and a functional assertion. For the demo, read the sensor and send a single `reloadkit_demo_ping` event. Every active sensor's `pings` attribute should increment by one. An administrator can also use `GET /api/reloadkit_demo/<entry_id>` to check the stable route.
+Follow with `POST /api/services/devkit_demo/code_status?return_response` and an empty JSON object. Check the returned revision, entry states and a functional assertion. For the demo, read the sensor and send a single `devkit_demo_ping` event. Every active sensor's `pings` attribute should increment by one. An administrator can also use `GET /api/devkit_demo/<entry_id>` to check the stable route.
 
 A client disconnect can leave an accepted operation running. Check `busy` and the active revision before retrying. Keep a known-good source tree outside Core. Save all files before requesting a reload and serialize edits with config entry changes. A local digest and a remote digest will differ if line endings differ.
 
@@ -96,7 +96,7 @@ Use a clean checkout and a fresh `dist/` directory. The unit suite has no third-
 
 ```sh
 uv build
-uv run --no-project --python 3.14 --with dist/ha_reloadkit-0.1.0-py3-none-any.whl -- python -m unittest discover -s tests -v
+uv run --no-project --python 3.14 --with dist/ha_devkit-0.2.0-py3-none-any.whl -- python -m unittest discover -s tests -v
 uv tool run ruff@0.17.8 check .
 uv tool run ruff@0.17.8 format --check .
 uv tool run twine check --strict dist/*

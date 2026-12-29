@@ -38,7 +38,7 @@ jobs:
           for py in 3.13 3.14; do
             uv run --no-project --python "$py" --with dist/*.whl -- python -m unittest discover -s tests -v
           done
-          uv run --no-project --python 3.14 --with dist/*.whl -- ha-reloadkit check examples/custom_components/reloadkit_demo/logic
+          uv run --no-project --python 3.14 --with dist/*.whl -- ha-devkit check examples/custom_components/devkit_demo/logic
 
   core:
     runs-on: ubuntu-24.04

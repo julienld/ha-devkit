@@ -9,23 +9,15 @@ services:
       - /config:rw,mode=1777
       - /tmp:rw,mode=1777
     environment:
-      RELOADKIT_DEMO_DEV: "1"
+      DEVKIT_DEMO_DEV: "1"
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
       HOME: /tmp
     volumes:
       - ../../dist:/wheels:ro
-      - ../../examples/custom_components:/examples:ro
+      - ../../examples/custom_components:/templates:ro
       - .:/lab:ro
-    entrypoint: ["sh", "-ec"]
-    command:
-      - |
-        set -- /wheels/ha_reloadkit-*.whl
-        test "$$#" -eq 1 || { echo "Build exactly one wheel in dist/"; exit 1; }
-        python -m zipfile -e "$$1" /tmp/site
-        export PYTHONPATH=/tmp/site
-        RELOADKIT_DEMO_DEV=0 python -m unittest discover -s /lab -v
-        exec python -m unittest discover -s /lab -v
+    entrypoint: ["sh", "/lab/run-container.sh"]
 networks:
   default:
     internal: true

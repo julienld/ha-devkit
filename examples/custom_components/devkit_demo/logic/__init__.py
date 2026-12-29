@@ -12,7 +12,7 @@ async def async_setup(scope):
         if sensor := scope.data.get("sensor"):
             sensor.async_write_ha_state()
 
-    scope.listen("reloadkit_demo_ping", on_ping)
+    scope.listen("devkit_demo_ping", on_ping)
 
 
 async def async_setup_platform(scope, platform, async_add_entities):

@@ -88,7 +88,7 @@ class Generation(MetaPathFinder, Loader):
     """A private import namespace. Close after all its consumers have stopped."""
 
     def __init__(self, source: Snapshot) -> None:
-        self._name = f"_ha_reloadkit_{uuid4().hex}"
+        self._name = f"_ha_devkit_{uuid4().hex}"
         self._prefix = self._name + "."
         if any(k == self._name or k.startswith(self._prefix) for k in tuple(sys.modules)):
             raise ImportError("Reload namespace already in use")

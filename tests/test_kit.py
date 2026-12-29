@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from ha_reloadkit import ReloadError, ReloadKit
-from ha_reloadkit._source import Generation
+from ha_devkit import DevKit, ReloadError
+from ha_devkit._source import Generation
 
 LOGIC = """
 async def async_setup(scope):
@@ -80,7 +80,7 @@ class KitTests(unittest.IsolatedAsyncioTestCase):
         self.root = Path(self.directory.name)
         self.path = self.root / "__init__.py"
         self.host = Host()
-        self.kit = self.host.kit = ReloadKit(self.host, "demo", self.root, timeout=1)
+        self.kit = self.host.kit = DevKit(self.host, "demo", self.root, timeout=1)
         self.path.write_text(LOGIC)
         self.host.entries["A"] = SimpleNamespace(
             entry_id="A", domain="demo", state=SimpleNamespace(value="not_loaded")
@@ -168,7 +168,7 @@ class KitTests(unittest.IsolatedAsyncioTestCase):
         start.cancel()
         with self.assertRaises(asyncio.CancelledError):
             await start
-        from ha_reloadkit._source import snapshot
+        from ha_devkit._source import snapshot
 
         pending.set_result(snapshot(self.root).load())
         await asyncio.sleep(0)
@@ -183,7 +183,7 @@ class KitTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unsafe_teardown_blocks_further_swaps(self):
         self.host.fail_close = True
-        with self.assertLogs("ha_reloadkit", level="ERROR"):
+        with self.assertLogs("ha_devkit", level="ERROR"):
             with self.assertRaisesRegex(ReloadError, "restart Core"):
                 await self.kit.async_reload()
         self.assertTrue(self.kit.restart_required)

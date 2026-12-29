@@ -1,0 +1,13 @@
+{
+  "domain": "devkit_assist",
+  "name": "DevKit Energy Lab",
+  "codeowners": ["@julienld"],
+  "config_flow": true,
+  "dependencies": ["llm"],
+  "documentation": "https://github.com/julienld/ha-devkit/tree/main/examples/custom_components/devkit_assist",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.2.0"
+}

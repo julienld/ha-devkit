@@ -4,7 +4,7 @@ reload_code:
   fields:
     expected_revision:
       name: Expected revision
-      description: Optional digest returned by ha-reloadkit check.
+      description: Optional digest returned by ha-devkit check.
       selector:
         text:
   response:

@@ -1,0 +1,21 @@
+reload_code:
+  name: Reload calculators
+  description: Activate the revised calculator code for this entry.
+  fields:
+    expected_revision:
+      name: Expected revision
+      description: Optional digest from ha-devkit check.
+      selector:
+        text:
+  response:
+    optional: true
+rollback_code:
+  name: Roll back calculators
+  description: Run the previous working calculator revision in memory.
+  response:
+    optional: true
+code_status:
+  name: Inspect calculator status
+  description: Show the running revision and entry state.
+  response:
+    optional: false

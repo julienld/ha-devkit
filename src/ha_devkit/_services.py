@@ -13,12 +13,12 @@ from homeassistant.helpers.service import async_register_admin_service
 from ._kit import ReloadError
 
 if TYPE_CHECKING:
-    from ._kit import ReloadKit
+    from ._kit import DevKit
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def register(kit: ReloadKit) -> None:
+def register(kit: DevKit) -> None:
     """Register the actions once from the integration's async_setup."""
     actions = ("reload_code", "rollback_code", "code_status")
     hass = kit.hass

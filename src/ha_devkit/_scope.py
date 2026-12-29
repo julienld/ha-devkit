@@ -87,7 +87,7 @@ class Scope:
         async def dispatch(event: Event) -> None:
             # The bus may already have scheduled this call before unsubscribe.
             if not self.closed:
-                await self.spawn(deliver(event), name=f"reloadkit: {event_type}")
+                await self.spawn(deliver(event), name=f"devkit: {event_type}")
 
         self._unsubscribers.append(self.hass.bus.async_listen(event_type, dispatch))
 
@@ -113,7 +113,7 @@ class Scope:
             for task in tasks:
                 task.cancel()
             self._closing = asyncio.create_task(
-                self._finish(tasks, failures), name="reloadkit: close"
+                self._finish(tasks, failures), name="devkit: close"
             )
         await asyncio.shield(self._closing)
 
