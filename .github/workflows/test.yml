@@ -40,7 +40,33 @@ jobs:
           done
           uv run --no-project --python 3.14 --with dist/*.whl -- ha-devkit check examples/custom_components/devkit_demo/logic
 
+      - uses: ./
+        with:
+          integration: examples/custom_components/devkit_demo
+          mode: install
+      - uses: ./
+        with:
+          integration: examples/custom_components/devkit_assist
+          mode: install
+      - uses: ./
+        with:
+          integration: examples/custom_components/devkit_demo
+      - name: Package the two standalone examples and hash the build
+        run: |
+          for name in devkit_demo devkit_assist; do
+            uv run --no-project --python 3.14 --with dist/*.whl -- ha-devkit vendor "examples/custom_components/$name" --check
+            (cd examples/custom_components && zip -X -q -r "../../dist/$name.zip" "$name" -x '*/__pycache__/*')
+          done
+          (cd dist && sha256sum *.whl *.tar.gz *.zip | tee SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: devkit-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
   core:
+    needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -51,12 +77,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          version: "0.13.6"
-          enable-cache: false
-      - run: uv build
-      - name: Test with and without development actions
+          name: devkit-distributions
+          path: dist
+      - name: Verify packaged files
+        run: cd dist && sha256sum -c SHA256SUMS
+      - name: Test disabled and enabled modes, both version orders and the LLM API
         env:
           CORE_VERSION: ${{ matrix.core }}
         run: sh tests/core/run.sh

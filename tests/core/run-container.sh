@@ -4,10 +4,15 @@ set -- /wheels/ha_devkit-*.whl
 test "$#" -eq 1 || { echo "Build exactly one wheel in dist/"; exit 1; }
 python -m zipfile -e "$1" /tmp/site
 export PYTHONPATH=/tmp/site
-cp -R /templates /tmp/examples
-for example in /tmp/examples/devkit_demo /tmp/examples/devkit_assist; do
-    python -m ha_devkit vendor "$example"
-    python -m ha_devkit vendor "$example" --check
+mkdir /tmp/examples
+for name in devkit_demo devkit_assist; do
+    if test -f "/wheels/$name.zip"; then
+        python -m zipfile -e "/wheels/$name.zip" /tmp/examples
+    else
+        cp -R "/templates/$name" "/tmp/examples/$name"
+        python -m ha_devkit vendor "/tmp/examples/$name"
+    fi
+    python -m ha_devkit vendor "/tmp/examples/$name" --check
 done
 # Only this fixture announces a future protocol. The shipped wheel stays intact.
 cp -R /tmp/site /tmp/compat
@@ -18,7 +23,13 @@ PYTHONPATH=/tmp/compat python -m ha_devkit vendor /tmp/compat_target
 PYTHONPATH=/tmp/compat python -m ha_devkit vendor /tmp/compat_target --check
 DEVKIT_DEMO_DEV=0 python -m unittest discover -s /lab -p test_core.py -v
 python -m unittest discover -s /lab -p test_core.py -v
+if test -f /wheels/previous.zip; then
+    python -m zipfile -e /wheels/previous.zip /tmp/previous
+fi
 for order in ab ba; do
     DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
+    if test -d /tmp/previous; then
+        DEVKIT_PREVIOUS=1 DEVKIT_ORDER="$order" python -m unittest discover -s /lab -p test_coexistence.py -v
+    fi
 done
 python -m unittest discover -s /lab -p test_assist.py -v

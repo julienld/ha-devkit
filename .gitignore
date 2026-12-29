@@ -13,3 +13,4 @@ dist/
 .idea/
 .vscode/
 config/
+examples/custom_components/*/_vendor/

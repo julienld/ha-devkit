@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 import ha_devkit
 
+PREVIOUS = os.environ.get("DEVKIT_PREVIOUS") == "1"
 DEMO = "devkit_demo"
 DOMAINS = {"a": "devkit_alpha", "b": "devkit_bravo"}
 BUILDS = {"a": ("0.2.0", 1), "b": ("0.2.0+compat.b", 2)}
@@ -48,6 +49,15 @@ def install(root, key):
         demo / "_vendor", vendor, ignore=shutil.ignore_patterns("ha_devkit", "__pycache__")
     )
     source = demo / "_vendor" if key == "a" else Path("/tmp/compat_target/_vendor")
+    if key == "b" and PREVIOUS:
+        # Only the host adapter translates the class name from the 0.1 release.
+        source = Path("/tmp/previous")
+        adapter = target / "__init__.py"
+        adapter.write_text(
+            adapter.read_text().replace(
+                "import DevKit, ReloadError", "import ReloadKit as DevKit, ReloadError"
+            )
+        )
     shutil.copytree(source / "ha_devkit", vendor / "ha_devkit")
 
     # Give every activation a long-lived producer and a controllable late failure.
@@ -95,7 +105,8 @@ class Coexistence(unittest.TestCase):
                 loop.run(asyncio.wait_for(self.run_lab(root), timeout=120))
 
     async def run_lab(self, root):
-        print(f"Core {__version__}, PID {os.getpid()}, activation order {self.order}")
+        pair = "0.2.0 + 0.1.0" if PREVIOUS else "0.2.0 + simulated protocol 2"
+        print(f"Core {__version__}, PID {os.getpid()}, activation order {self.order}, {pair}")
         self.hass = h = await bootstrap.async_setup_hass(
             runner.RuntimeConfig(config_dir=str(root), skip_pip=True, log_no_color=True)
         )
@@ -117,8 +128,9 @@ class Coexistence(unittest.TestCase):
                 self.entries[key] = flow["result"]
                 self.values[key] = key + "1"
                 private = sys.modules[f"custom_components.{domain}._vendor.ha_devkit"]
-                self.assertIs(type(h.data[domain]), private.DevKit)
-                self.assertIsNot(private.DevKit, self.global_class)
+                cls = private.ReloadKit if key == "b" and PREVIOUS else private.DevKit
+                self.assertIs(type(h.data[domain]), cls)
+                self.assertIsNot(cls, self.global_class)
                 for service in ("reload_code", "rollback_code", "code_status"):
                     self.assertTrue(h.services.has_service(domain, service))
                 await self.check()
@@ -153,7 +165,11 @@ class Coexistence(unittest.TestCase):
             [t.get_name() for t in self.workers()],
             [f"fixture:{DOMAINS[k]}" for k in self.values],
         )
-        roots = {n.partition(".")[0] for n in tuple(sys.modules) if n.startswith("_ha_devkit_")}
+        roots = {
+            n.partition(".")[0]
+            for n in tuple(sys.modules)
+            if n.startswith(("_ha_devkit_", "_ha_reloadkit_"))
+        }
         self.assertEqual(len(roots), len(self.values))
         finders = [
             type(f).__module__
@@ -166,14 +182,17 @@ class Coexistence(unittest.TestCase):
         )
         for key, entry in self.entries.items():
             status = await self.action(key)
-            build, protocol = BUILDS[key]
-            self.assertEqual(status["devkit_version"], build)
-            self.assertEqual(status["api_version"], 1)
-            self.assertEqual(status["protocol_version"], protocol)
-            self.assertCountEqual(
-                status["capabilities"],
-                ["reload", "rollback", "health_check", "expected_revision"],
-            )
+            if key == "b" and PREVIOUS:
+                self.assertNotIn("protocol_version", status)
+            else:
+                build, protocol = BUILDS[key]
+                self.assertEqual(status["devkit_version"], build)
+                self.assertEqual(status["api_version"], 1)
+                self.assertEqual(status["protocol_version"], protocol)
+                self.assertCountEqual(
+                    status["capabilities"],
+                    ["reload", "rollback", "health_check", "expected_revision"],
+                )
             self.assertFalse(status["busy"])
             self.assertFalse(status["restart_required"])
             event = DOMAINS[key] + "_ping"
