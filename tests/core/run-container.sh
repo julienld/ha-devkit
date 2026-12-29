@@ -16,7 +16,7 @@ for name in devkit_demo devkit_assist; do
 done
 # Only this fixture announces a future protocol. The shipped wheel stays intact.
 cp -R /tmp/site /tmp/compat
-sed -i 's/0\.2\.0"/0.2.0+compat.b"/; s/^PROTOCOL_VERSION = 1$/PROTOCOL_VERSION = 2/' /tmp/compat/ha_devkit/_version.py
+sed -i 's/0\.3\.0"/0.3.0+compat.b"/; s/^PROTOCOL_VERSION = 1$/PROTOCOL_VERSION = 2/' /tmp/compat/ha_devkit/_version.py
 mkdir /tmp/compat_target
 cp /tmp/examples/devkit_demo/manifest.json /tmp/compat_target/
 PYTHONPATH=/tmp/compat python -m ha_devkit vendor /tmp/compat_target
@@ -35,3 +35,7 @@ for order in ab ba; do
     fi
 done
 python -m unittest discover -s /lab -p test_assist.py -v
+if test -f /wheels/ha_mcp_tools.zip; then
+    echo '7709285a28d7bd25ca8e1cc55403fc60b855c18dae003d23eec9da8013a83646  /wheels/ha_mcp_tools.zip' | sha256sum -c -
+    python -m unittest discover -s /lab -p test_mcp_bridge.py -v
+fi

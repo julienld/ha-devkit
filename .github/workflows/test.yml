@@ -84,7 +84,14 @@ jobs:
           path: dist
       - name: Verify packaged files
         run: cd dist && sha256sum -c SHA256SUMS
-      - name: Test disabled and enabled modes, both version orders and the LLM API
+      - name: Fetch the released HA-MCP integration for the consumer test
+        if: matrix.core == '2026.12.4'
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 90 \
+            https://github.com/homeassistant-ai/ha-mcp/releases/download/v10.0.1/ha_mcp_tools.zip \
+            -o dist/ha_mcp_tools.zip
+          echo '7709285a28d7bd25ca8e1cc55403fc60b855c18dae003d23eec9da8013a83646  dist/ha_mcp_tools.zip' | sha256sum -c -
+      - name: Test both version orders, LLM tools and supported clients
         env:
           CORE_VERSION: ${{ matrix.core }}
         run: sh tests/core/run.sh

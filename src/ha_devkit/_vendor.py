@@ -16,6 +16,9 @@ from ._version import API_VERSION, PROTOCOL_VERSION, __version__
 _RUNTIME = (
     "__init__.py",
     "_kit.py",
+    "_llm.py",
+    "_schema.py",
+    "_tools.py",
     "_scope.py",
     "_services.py",
     "_source.py",

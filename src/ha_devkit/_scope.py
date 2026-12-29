@@ -8,6 +8,8 @@ import math
 from collections.abc import Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
+from ._tools import Toolbox
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Event, HomeAssistant
@@ -38,6 +40,8 @@ class Scope:
         self.entry = entry
         self.revision = revision
         self.data: dict[str, Any] = {}
+        self.tools = Toolbox()
+        self.tool = self.tools.tool
         self._timeout = timeout
         self._closed = False
         self._closing: asyncio.Task[None] | None = None

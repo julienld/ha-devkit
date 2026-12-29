@@ -20,7 +20,7 @@ import ha_devkit
 PREVIOUS = os.environ.get("DEVKIT_PREVIOUS") == "1"
 DEMO = "devkit_demo"
 DOMAINS = {"a": "devkit_alpha", "b": "devkit_bravo"}
-BUILDS = {"a": ("0.2.0", 1), "b": ("0.2.0+compat.b", 2)}
+BUILDS = {"a": ("0.3.0", 1), "b": ("0.3.0+compat.b", 2)}
 CONFIG = """homeassistant:
   name: Coexistence
   time_zone: UTC
@@ -105,7 +105,7 @@ class Coexistence(unittest.TestCase):
                 loop.run(asyncio.wait_for(self.run_lab(root), timeout=120))
 
     async def run_lab(self, root):
-        pair = "0.2.0 + 0.1.0" if PREVIOUS else "0.2.0 + simulated protocol 2"
+        pair = "0.3.0 + 0.1.0" if PREVIOUS else "0.3.0 + simulated protocol 2"
         print(f"Core {__version__}, PID {os.getpid()}, activation order {self.order}, {pair}")
         self.hass = h = await bootstrap.async_setup_hass(
             runner.RuntimeConfig(config_dir=str(root), skip_pip=True, log_no_color=True)

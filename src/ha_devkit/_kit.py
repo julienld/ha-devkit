@@ -6,15 +6,17 @@ import asyncio
 import inspect
 import logging
 import math
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from ._scope import Scope
 from ._source import Generation, Snapshot, snapshot
+from ._tools import ToolAPI
 from ._version import API_VERSION, CAPABILITIES, PROTOCOL_VERSION, __version__
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import AsyncIterator, Iterable
     from pathlib import Path
 
     from homeassistant.config_entries import ConfigEntry
@@ -64,6 +66,7 @@ class DevKit:
         *,
         platforms: Iterable[str] = (),
         timeout: float = 10.0,
+        llm_api: ToolAPI | None = None,
     ) -> None:
         if not domain.isidentifier() or domain.lower() != domain:
             raise ValueError("Expected a lowercase domain")
@@ -76,6 +79,7 @@ class DevKit:
         self._root = root
         self._platforms = tuple(dict.fromkeys(platforms))
         self._timeout = timeout
+        self._llm_api = llm_api
         self._current: _Revision | None = None
         self._pinned: Snapshot | None = None
         self._previous: Snapshot | None = None
@@ -192,6 +196,10 @@ class DevKit:
                         raise ReloadError(f"Platform did not start: {sorted(missing)}")
                 if hasattr(module, "async_check") and await module.async_check(scope) is False:
                     raise ReloadError("Health check rejected this revision")
+                if self._llm_api is not None:
+                    from ._llm import register
+
+                    register(self, scope, self._llm_api)
                 if not self._switching:
                     self._pinned = rev.source
             except BaseException:
@@ -217,6 +225,14 @@ class DevKit:
         self, entry_id: str, handler: str, /, *args: Any, **kwargs: Any
     ) -> Any:
         """Dispatch a stable service or view to a fixed, trusted handler name."""
+        async with self._dispatch(entry_id) as scope:
+            assert self._current is not None
+            fn = getattr(self._current.generation.module, handler)
+            return await fn(scope, *args, **kwargs)
+
+    @asynccontextmanager
+    async def _dispatch(self, entry_id: str) -> AsyncIterator[Scope]:
+        """Keep the current scope alive while a service, view or tool is using it."""
         self._ensure_safe()
         scope = self._scopes.get(entry_id)
         if (
@@ -228,12 +244,11 @@ class DevKit:
             or scope.entry.state.value != "loaded"
         ):
             raise ReloadError("Entry unavailable")
-        fn = getattr(self._current.generation.module, handler)
         done = asyncio.get_running_loop().create_future()
         calls = self._calls.setdefault(entry_id, set())
         calls.add(done)
         try:
-            return await fn(scope, *args, **kwargs)
+            yield scope
         finally:
             done.set_result(None)
             calls.discard(done)
